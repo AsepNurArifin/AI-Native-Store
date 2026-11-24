@@ -21,7 +21,7 @@ const iconComp = computed(() => {
 
 const boxClass = computed(() => {
   if (props.size === 'detail') return 'aspect-square sm:aspect-[4/3] rounded-2xl'
-  if (props.size === 'thumb') return 'h-14 w-14 rounded-xl'
+  if (props.size === 'thumb') return 'size-16 min-w-16 min-h-16 shrink-0 aspect-square rounded-xl'
   return 'aspect-square rounded-t-2xl'
 })
 
@@ -69,11 +69,16 @@ onMounted(() => {
       v-else
       role="img"
       :aria-label="name.trim() ? `Gambar ${name} tidak tersedia` : 'Gambar produk tidak tersedia'"
-      class="flex flex-col items-center gap-1.5 p-4 text-center"
+      :class="size === 'thumb' ? 'flex size-full items-center justify-center p-2 text-center' : 'flex flex-col items-center gap-1.5 p-4 text-center'"
     >
-      <component :is="iconComp" class="h-8 w-8 opacity-70" />
-      <span class="font-display text-lg font-extrabold tracking-tight opacity-60">{{ productInitials(name) }}</span>
-      <span class="max-w-full truncate text-[10px] font-medium opacity-60">{{ category }}</span>
+      <template v-if="size === 'thumb'">
+        <component :is="iconComp" class="size-6 opacity-70" />
+      </template>
+      <template v-else>
+        <component :is="iconComp" class="h-8 w-8 opacity-70" />
+        <span class="font-display text-lg font-extrabold tracking-tight opacity-60">{{ productInitials(name) }}</span>
+        <span class="max-w-full truncate text-[10px] font-medium opacity-60">{{ category }}</span>
+      </template>
     </div>
     <slot />
   </div>

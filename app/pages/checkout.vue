@@ -6,7 +6,7 @@ import { formatIDR, formatWIB } from '~/utils/format'
 import { productView } from '~/utils/storefront'
 import { round2 } from '#shared/utils/pricing'
 
-definePageMeta({ layout: 'default', key: route => route.fullPath })
+definePageMeta({ layout: 'checkout', key: route => route.fullPath })
 const { settings, status: settingsStatus, pending: settingsPending, error: settingsError, refresh: refreshSettings } = useStoreSettings()
 useSeoMeta({ title: () => `Checkout langsung — ${settings.value.store_name}`, description: 'Pilih produk, isi data pemesan dan konfirmasi pesanan tanpa daftar akun.', robots: 'noindex, nofollow' })
 const route = useRoute()
@@ -295,7 +295,25 @@ async function copyOrderId() {
       <fieldset class="contents" :disabled="!hydrated || !sessionReady || submitting || confirmationUncertain" aria-label="Rincian checkout">
         <section class="store-panel store-checkout-panel">
           <h2>Ringkasan pesanan</h2>
-          <article class="store-checkout-line"><ProductImage :image-url="product.image_url" :name="product.name" :category="product.category" size="thumb" /><div><h3>{{ product.name }}</h3><p>Stok {{ product.current_stock }} unit · {{ formatIDR(view?.price ?? 0) }} / unit</p><p v-if="!view?.available" class="store-field-error">Produk tidak tersedia untuk checkout. Pilih produk lain atau tanyakan stok lewat chat.</p><div class="mt-3 flex items-center gap-3"><Button type="button" variant="outline" aria-label="Kurangi jumlah" :disabled="qty <= 1" @click="qty = Math.max(1, qty - 1)"><Minus aria-hidden="true" class="size-4" /></Button><span class="tabular-nums" aria-live="polite">{{ qty }}</span><Button type="button" variant="outline" aria-label="Tambah jumlah" :disabled="qty >= maxQty" @click="qty = Math.min(maxQty, qty + 1)"><Plus aria-hidden="true" class="size-4" /></Button></div></div></article>
+          <article class="store-checkout-line">
+            <div class="store-checkout-thumb shrink-0">
+              <ProductImage :image-url="product.image_url" :name="product.name" :category="product.category" size="thumb" />
+            </div>
+            <div class="store-checkout-info min-w-0 flex-1">
+              <h3>{{ product.name }}</h3>
+              <p>Stok {{ product.current_stock }} unit · {{ formatIDR(view?.price ?? 0) }} / unit</p>
+              <p v-if="!view?.available" class="store-field-error">Produk tidak tersedia untuk checkout. Pilih produk lain atau tanyakan stok lewat chat.</p>
+              <div class="mt-3 flex items-center gap-3">
+                <Button type="button" variant="outline" aria-label="Kurangi jumlah" :disabled="qty <= 1" @click="qty = Math.max(1, qty - 1)">
+                  <Minus aria-hidden="true" class="size-4" />
+                </Button>
+                <span class="tabular-nums" aria-live="polite">{{ qty }}</span>
+                <Button type="button" variant="outline" aria-label="Tambah jumlah" :disabled="qty >= maxQty" @click="qty = Math.min(maxQty, qty + 1)">
+                  <Plus aria-hidden="true" class="size-4" />
+                </Button>
+              </div>
+            </div>
+          </article>
           <div class="store-checkout-total"><span>Total produk</span><strong>{{ formatIDR(total) }}</strong></div>
           <NuxtLink :to="`/produk/${product.id}`" class="store-link">Ubah produk</NuxtLink>
           <p class="store-muted">Harga dan stok diperiksa kembali oleh server saat pesanan dibuat.</p>

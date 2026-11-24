@@ -57,6 +57,11 @@ export async function stocksForCached(db: DbLike, ids: string[]): Promise<Map<st
   return out
 }
 
+export function invalidateStockCache(productId?: string): void {
+  if (productId) _stockCache.delete(productId)
+  else _stockCache.clear()
+}
+
 export async function recordTx(db: DbLike, input: {
   productId: string, type: string, movement: 'IN' | 'OUT', referenceType?: string, quantity: number, referenceId?: string | null, actorId?: string | null
 }) {

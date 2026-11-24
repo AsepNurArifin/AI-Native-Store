@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { QrCode } from '@lucide/vue'
 import type { ProductOut } from '~/utils/api-types'
-import { activeStorefrontPromotion, categoryViews, productView } from '~/utils/storefront'
+import { activeStorefrontPromotion, productView } from '~/utils/storefront'
 
 definePageMeta({ layout: 'default' })
 const { settings } = useStoreSettings()
@@ -27,14 +27,12 @@ useHead(() => ({
   }) }]
 }))
 const searchQuery = computed(() => typeof route.query.q === 'string' ? route.query.q.trim() : '')
-const activeCategory = ref('')
 const selectedBrand = ref('')
 const sort = ref('')
 const brands = ['Apple', 'Samsung']
 const PAGE_SIZE = 16
-const catalogKey = computed(() => `mkt-catalog:${searchQuery.value}:${activeCategory.value}:${selectedBrand.value}:${sort.value}`)
+const catalogKey = computed(() => `mkt-catalog:${searchQuery.value}:${selectedBrand.value}:${sort.value}`)
 const { getCachedData } = useCache()
-const { data: categories, pending: categoriesPending, error: categoriesError, refresh: refreshCategories } = useStoreCategories()
 const { data: promos, status: promosStatus, error: promosError, refresh: refreshPromos } = useAsyncData(
   'mkt-promos',
   () => $fetch<ProductOut[]>(`${base}/catalog/search`, { query: { promo_only: 'true', limit: 10 } }),
@@ -44,7 +42,7 @@ const { data: firstPage, status: catalogStatus, error: catalogError, refresh: re
   catalogKey,
   () => $fetch<ProductOut[]>(`${base}/catalog/search`, { query: {
     q: [searchQuery.value, selectedBrand.value].filter(Boolean).join(' ') || undefined,
-    category: activeCategory.value || undefined, sort: sort.value || undefined, limit: PAGE_SIZE, offset: 0
+    sort: sort.value || undefined, limit: PAGE_SIZE, offset: 0
   } }),
   { server: false, lazy: true, default: () => [] as ProductOut[], getCachedData }
 )
@@ -70,7 +68,7 @@ async function loadMore() {
   try {
     const next = await $fetch<ProductOut[]>(`${base}/catalog/search`, { query: {
       q: [searchQuery.value, selectedBrand.value].filter(Boolean).join(' ') || undefined,
-      category: activeCategory.value || undefined, sort: sort.value || undefined, limit: PAGE_SIZE, offset: catalog.value.length
+      sort: sort.value || undefined, limit: PAGE_SIZE, offset: catalog.value.length
     } })
     if (key !== catalogKey.value || generation !== catalogGeneration) return
     const ids = new Set(catalog.value.map(product => product.id))
@@ -90,13 +88,11 @@ async function refreshPrices() {
 const { now, mounted, refreshError, refreshExpired } = useStorefrontClock(observedProducts, refreshPrices)
 const activePromos = computed(() => (promos.value ?? []).filter(product => activeStorefrontPromotion(product, now.value)))
 const heroProducts = computed(() => promosPending.value || promosError.value ? [] : activePromos.value.slice(0, 3).map(product => productView(product, now.value)))
-const categoryTiles = computed(() => categoryViews(categories.value ?? [], [...(promos.value ?? []), ...(firstPage.value ?? [])]))
 </script>
 
 <template>
   <div class="store-home">
     <PromoHero :products="heroProducts" :pending="promosPending" :error="!!promosError" @retry="refreshPromos()" />
-    <CategoryGrid :categories="categoryTiles" :pending="categoriesPending" :error="!!categoriesError" @retry="refreshCategories()" />
     <FlashSaleRail :products="activePromos" :now="now" :mounted="mounted" :pending="promosPending" :error="!!promosError" @retry="refreshPromos()" />
     <div v-if="refreshError" role="alert" class="store-error"><p>{{ refreshError }}</p><Button variant="outline" class="mt-3" @click="refreshExpired">Muat ulang harga dan promo</Button></div>
     <section id="katalog" class="storefront-anchor" aria-labelledby="catalog-heading">
@@ -105,7 +101,6 @@ const categoryTiles = computed(() => categoryViews(categories.value ?? [], [...(
         <template #controls>
           <div class="store-panel store-filter-bar">
             <div class="store-filter-row" role="group" aria-label="Filter merek"><span>Merek</span><button type="button" :aria-pressed="!selectedBrand" @click="selectedBrand = ''">Semua merek</button><button v-for="brand in brands" :key="brand" type="button" :aria-pressed="selectedBrand === brand" @click="selectedBrand = selectedBrand === brand ? '' : brand">{{ brand }}</button></div>
-            <div v-if="categories?.length" class="store-filter-row" role="group" aria-label="Filter kategori"><span>Kategori</span><button type="button" :aria-pressed="!activeCategory" @click="activeCategory = ''">Semua kategori</button><button v-for="category in categories" :key="category" type="button" :aria-pressed="activeCategory === category" @click="activeCategory = activeCategory === category ? '' : category">{{ category }}</button></div>
           </div>
         </template>
         <template #load-more><div v-if="catalog.length && hasMore" class="store-load-more"><p v-if="loadMoreError" class="store-field-error" role="alert">{{ loadMoreError }}</p><Button variant="outline" :loading="loadingMore" @click="loadMore">{{ loadMoreError ? 'Coba lagi muat produk' : 'Muat lebih banyak' }}</Button></div></template>

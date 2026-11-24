@@ -224,8 +224,9 @@
 .storefront-shell .store-checkout-panel { padding: 20px; }
 .storefront-shell .store-checkout-panel h2 { font-size: 19px; font-family: var(--font-display); font-weight: 600; margin-bottom: 14px; }
 .storefront-shell .store-checkout-items { display: grid; gap: 14px; }
-.storefront-shell .store-checkout-line { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; border-bottom: 1px solid #dce3eb; padding-bottom: 14px; }
-.storefront-shell .store-checkout-line > div { flex: 1; }
+.storefront-shell .store-checkout-line { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #dce3eb; padding-bottom: 16px; }
+.storefront-shell .store-checkout-thumb { flex: 0 0 64px; width: 64px; height: 64px; min-width: 64px; min-height: 64px; }
+.storefront-shell .store-checkout-info { flex: 1; min-width: 0; }
 .storefront-shell .store-checkout-line h3 { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .storefront-shell .store-checkout-line p { font-size: 12px; color: #526277; line-height: 1.7; margin-top: 4px; }
 .storefront-shell .store-checkout-line > strong { font-family: var(--font-display); font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
