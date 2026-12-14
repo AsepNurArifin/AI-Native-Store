@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
       })
     }
     if (o.paymentMethod === 'QRIS' && o.paymentReview !== 'VERIFIED') throw createError({ statusCode: 409, message: 'Bukti QRIS belum diverifikasi.', data: { detail: { code: 'NOT_PAID', message: 'Bukti QRIS belum diverifikasi.' } } })
-    if (isDeliveryOrder(o) && (o.paymentMethod !== null || o.deliveryStatus !== null) && o.deliveryStatus !== 'DELIVERED') throw createError({ statusCode: 409, message: 'Konfirmasi barang diterima sebelum menyelesaikan pesanan antar.', data: { detail: { code: 'DELIVERY_NOT_DELIVERED', message: 'Konfirmasi barang diterima sebelum menyelesaikan pesanan antar.' } } })
+    if (isDeliveryOrder(o) && !['DELIVERED', 'RECEIVED'].includes(o.fulfillmentStatus)) throw createError({ statusCode: 409, message: 'Konfirmasi barang diterima sebelum menyelesaikan pesanan antar.', data: { detail: { code: 'DELIVERY_NOT_DELIVERED', message: 'Konfirmasi barang diterima sebelum menyelesaikan pesanan antar.' } } })
     await tx.update(orders).set({ status: 'COMPLETED', completedAt: new Date() as never }).where(eq(orders.id, o.id))
     await logAudit(tx, 'ORDER_COMPLETED', 'USER', { actorId: owner.id, detail: { order_id: id } })
   })

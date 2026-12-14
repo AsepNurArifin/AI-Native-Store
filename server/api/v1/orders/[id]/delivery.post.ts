@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { orders } from '../../../../database/schema'
 import { requireOwner } from '../../../../utils/auth'
-import { ensureSeeded, isDeliveryOrder, logAudit, orderOut } from '../../../../utils/business'
+import { ensureSeeded, isDeliveryOrder, legacyDeliveryStatus, logAudit, orderOut } from '../../../../utils/business'
 import { apiError, isUuid } from '../../../../utils/errors'
 
 /** Manual courier/customer confirmation only; no elapsed-time delivery inference. */
@@ -21,12 +21,12 @@ export default defineEventHandler(async (event) => {
     if (!isDeliveryOrder(order)) apiError(409, 'INVALID_STATE', 'Status pengiriman hanya berlaku untuk pesanan antar.')
     if (order.paymentStatus !== 'PAID' || (order.paymentMethod === 'QRIS' && order.paymentReview !== 'VERIFIED')) apiError(409, 'NOT_PAID', 'Pembayaran harus diverifikasi sebelum mengirim pesanan.')
     // Matching replay keeps the original shipment/receipt timestamps.
-    if (order.deliveryStatus === target && (order.status === 'CONFIRMED' || order.status === 'COMPLETED')) return
+    if (order.fulfillmentStatus === target && (order.status === 'CONFIRMED' || order.status === 'COMPLETED')) return
     if (order.status !== 'CONFIRMED') apiError(409, 'INVALID_STATE', `Order berstatus ${order.status} tidak bisa diperbarui pengirimannya.`)
-    const current = order.deliveryStatus ?? 'NOT_SHIPPED'
+    const current = legacyDeliveryStatus(order) ?? 'NOT_SHIPPED'
     if (!((current === 'NOT_SHIPPED' && target === 'SHIPPING') || (current === 'SHIPPING' && target === 'DELIVERED'))) apiError(409, 'INVALID_STATE', 'Pengiriman harus maju dari NOT_SHIPPED ke SHIPPING lalu DELIVERED.')
     const now = new Date()
-    await tx.update(orders).set({ deliveryStatus: target as 'SHIPPING' | 'DELIVERED', ...(target === 'SHIPPING' ? { shippedAt: now } : { deliveredAt: now }) }).where(eq(orders.id, order.id))
+    await tx.update(orders).set({ fulfillmentStatus: target, ...(target === 'SHIPPING' ? { shippedAt: now } : { deliveredAt: now }) }).where(eq(orders.id, order.id))
     await logAudit(tx, target === 'SHIPPING' ? 'ORDER_SHIPPED' : 'ORDER_DELIVERED', 'USER', { actorId: owner.id, detail: { order_id: id, previous_status: current, delivery_status: target, confirmation: 'manual' } })
   })
   return await orderOut(db, id)

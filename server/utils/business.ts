@@ -225,8 +225,23 @@ function orderRequestHash(input: CreateOrderInput): string | null {
   }))).digest('hex')
 }
 
-export function isDeliveryOrder(order: { fulfillment: unknown }): boolean {
+export function isDeliveryOrder(order: { fulfillment?: unknown }): boolean {
   return !!order.fulfillment && typeof order.fulfillment === 'object' && (order.fulfillment as Record<string, unknown>).method === 'DELIVERY'
+}
+
+/**
+ * Proyeksi kolom legacy `delivery_status` dari satu sumber kebenaran
+ * `fulfillment_status` (migrasi 0010 menghapus kolom delivery_status).
+ *
+ * UI admin lama masih memakai nama field lama, jadi nilainya diturunkan di
+ * lapisan API supaya tidak ada dua kolom yang bisa saling menyimpang.
+ */
+export type LegacyDeliveryStatus = 'NOT_SHIPPED' | 'SHIPPING' | 'DELIVERED'
+export function legacyDeliveryStatus(o: { fulfillment?: unknown, fulfillmentStatus?: string | null }): LegacyDeliveryStatus | null {
+  if (!isDeliveryOrder(o)) return null
+  if (o.fulfillmentStatus === 'SHIPPING') return 'SHIPPING'
+  if (o.fulfillmentStatus === 'DELIVERED' || o.fulfillmentStatus === 'RECEIVED') return 'DELIVERED'
+  return 'NOT_SHIPPED'
 }
 
 export async function createOrderFromSummary(db: DbLike, input: CreateOrderInput) {
@@ -320,7 +335,6 @@ export async function createOrderFromSummary(db: DbLike, input: CreateOrderInput
       buyerPhone: input.buyerPhone ?? null,
       paymentMethod: input.payment?.method ?? null,
       paymentReview: input.payment?.method === 'QRIS' ? 'PENDING' : null,
-      deliveryStatus: input.payment && isDeliveryOrder({ fulfillment: input.fulfillment }) ? 'NOT_SHIPPED' : null,
       expiresAt: input.payment?.method === 'QRIS' ? null : new Date(Date.now() + orderTtlMinutes * 60_000),
       conversationId: (input.conversationId || null) as never,
       channelOrigin: input.channel,
@@ -384,7 +398,7 @@ export async function createOrderFromSummary(db: DbLike, input: CreateOrderInput
       total += q.line_total
       // price_at_order = harga efektif per unit (net) -> qty x price_at_order == line_total.
       await tx.insert(orderItems).values({
-        orderId: order.id, productId: p.id, quantity: item.quantity,
+        orderId: order.id, productId: p.id, productName: p.name, quantity: item.quantity,
         priceAtOrder: String(q.unit_effective) as never, lineTotal: String(q.line_total) as never
       })
       await tx.insert(inventoryTransactions).values({
@@ -400,7 +414,14 @@ export async function createOrderFromSummary(db: DbLike, input: CreateOrderInput
       throw new OrderError('PRICE_CHANGED', 'Total pesanan berubah dari jumlah QRIS yang dibayar. Hubungi toko sebelum mengirim ulang bukti.', { expected_total: input.expectedTotal, current_total: rounded })
     }
     if (input.paymentProof) {
-      await tx.insert(orderPaymentProofs).values({ orderId: order.id, mime: input.paymentProof.mime, size: input.paymentProof.data.length, data: input.paymentProof.data })
+      // 0010 mewajibkan request_key + digest (idempotensi bukti multi-revisi).
+      // Checkout legacy belum punya revisi, jadi kunci stabil per order.
+      await tx.insert(orderPaymentProofs).values({
+        orderId: order.id,
+        requestKey: `legacy:${order.id}`,
+        digest: createHash('sha256').update(input.paymentProof.data).digest('hex'),
+        mime: input.paymentProof.mime, size: input.paymentProof.data.length, data: input.paymentProof.data
+      })
     }
     await tx.update(orders).set({ totalAmount: String(rounded) as never, promotionSnapshot: (Object.keys(snapshot).length ? snapshot : null) as never }).where(eq(orders.id, order.id))
     if (input.idempotencyKey) {
@@ -443,7 +464,7 @@ export async function ordersOut(db: DbLike, rows: Array<typeof orders.$inferSele
       payment_status: o.paymentStatus, payment_method: o.paymentMethod,
       payment_review: o.paymentReview, payment_review_note: o.paymentReviewNote,
       payment_proof: proof ? { mime: proof.mime, size: proof.size, submitted_at: proof.submittedAt.toISOString() } : null,
-      delivery_status: o.deliveryStatus,
+      delivery_status: legacyDeliveryStatus(o),
       shipped_at: o.shippedAt?.toISOString() ?? null, delivered_at: o.deliveredAt?.toISOString() ?? null,
       paid_at: o.paidAt?.toISOString() ?? null, expires_at: o.expiresAt?.toISOString() ?? null,
       conversation_id: o.conversationId ? String(o.conversationId) : null,
@@ -479,7 +500,7 @@ export async function cancelOrderTx(
   const o = rows[0]
   if (!o) throw new OrderError('ORDER_NOT_FOUND', 'Order tidak ditemukan.')
   if (o.status !== 'CONFIRMED') return { cancelled: false, order: o, restocked: 0 }
-  if (o.deliveryStatus === 'SHIPPING' || o.deliveryStatus === 'DELIVERED') throw new OrderError('SHIPMENT_STARTED', 'Pesanan sudah dikirim; pembatalan dan pengembalian stok tidak diizinkan.')
+  if (['SHIPPING', 'DELIVERED', 'RECEIVED', 'PICKED_UP'].includes(o.fulfillmentStatus)) throw new OrderError('SHIPMENT_STARTED', 'Pesanan sudah diserahkan/dikirim; pembatalan dan pengembalian stok tidak diizinkan.')
   if (opts.reason === 'expired_unpaid' && (o.paymentStatus !== 'UNPAID' || !o.expiresAt || o.expiresAt > new Date() || (o.paymentMethod === 'QRIS' && o.paymentReview === 'PENDING'))) return { cancelled: false, order: o, restocked: 0 }
 
   if (o.paymentMethod === 'QRIS' && o.paymentReview === 'PENDING' && (!opts.reason?.trim() || opts.reason === 'manual')) throw new OrderError('VALIDATION', 'Alasan penolakan bukti QRIS wajib diisi.')

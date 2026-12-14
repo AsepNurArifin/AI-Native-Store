@@ -1,4 +1,4 @@
-import { createOrderFromSummary, ensureSeeded } from '../../../utils/business'
+import { createOrderFromSummary, ensureSeeded, legacyDeliveryStatus } from '../../../utils/business'
 import { apiError, OrderError, toOrderHttpCode, isUuid } from '../../../utils/errors'
 import { webIdentity } from '../../../utils/identity'
 import { clientIp, rateLimit } from '../../../utils/ratelimit'
@@ -69,7 +69,7 @@ export default defineEventHandler(async (event) => {
       order_id: String(order.id), status: order.status, total: Number(order.totalAmount),
       expires_at: order.expiresAt ? new Date(order.expiresAt).toISOString() : null,
       payment_method: order.paymentMethod, payment_review: order.paymentReview,
-      delivery_status: order.deliveryStatus,
+      delivery_status: legacyDeliveryStatus(order),
       items: items.map(item => ({ product_id: item.product_id, quantity: item.quantity })), replayed
     }
   }

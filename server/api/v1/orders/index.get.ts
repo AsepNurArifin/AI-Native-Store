@@ -21,7 +21,13 @@ export default defineEventHandler(async (event) => {
   if (q.payment_status) conds.push(eq(orders.paymentStatus, String(q.payment_status)))
   if (q.payment_method) conds.push(eq(orders.paymentMethod, String(q.payment_method)))
   if (q.payment_review) conds.push(eq(orders.paymentReview, String(q.payment_review)))
-  if (q.delivery_status) conds.push(eq(orders.deliveryStatus, String(q.delivery_status)))
+  if (q.delivery_status) {
+    // Field legacy -> fulfillment_status (0010 menghapus delivery_status).
+    const legacy = String(q.delivery_status)
+    if (legacy === 'NOT_SHIPPED') conds.push(inArray(orders.fulfillmentStatus, ['NOT_READY', 'PREPARING', 'READY']))
+    else if (legacy === 'SHIPPING') conds.push(eq(orders.fulfillmentStatus, 'SHIPPING'))
+    else if (legacy === 'DELIVERED') conds.push(inArray(orders.fulfillmentStatus, ['DELIVERED', 'RECEIVED']))
+  }
   if (q.q) {
     // `q` = potongan ID order ATAU nama/kontak/identifier pelanggan (1 query,
     // escape wildcard LIKE seperti di catalog/search).

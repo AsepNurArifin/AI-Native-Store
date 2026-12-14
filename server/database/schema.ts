@@ -126,7 +126,9 @@ export const orders = pgTable('orders', {
   paymentMethod: varchar('payment_method', { length: 4 }),
   paymentReview: varchar('payment_review', { length: 8 }),
   paymentReviewNote: text('payment_review_note'),
-  deliveryStatus: varchar('delivery_status', { length: 12 }),
+  // `delivery_status` DIHAPUS oleh migrasi 0010; sumber kebenaran sekarang
+  // `fulfillment_status`. API lama tetap mengekspos `delivery_status` sebagai
+  // nilai turunan (lihat legacyDeliveryStatus di utils/business.ts).
   fulfillmentStatus: varchar('fulfillment_status', { length: 16 }).notNull().default('NOT_READY'),
   productAmount: numeric('product_amount', { precision: 14, scale: 2 }).notNull().default('0'),
   shippingFee: numeric('shipping_fee', { precision: 14, scale: 2 }).notNull().default('0'),
@@ -253,7 +255,7 @@ export const orderItems = pgTable('order_items', {
   id: uuidPk(),
   orderId: uuid('order_id').notNull().references(() => orders.id, { onDelete: 'cascade' }),
   productId: uuid('product_id').notNull().references(() => products.id),
-  productName: text('product_name'),
+  productName: text('product_name').notNull(),
   productSnapshot: jsonb('product_snapshot').notNull().default({}),
   snapshotSource: varchar('snapshot_source', { length: 16 }).notNull().default('ORIGINAL'),
   quantity: integer('quantity').notNull(),
